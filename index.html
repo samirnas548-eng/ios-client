@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Win11 Cloud" />
   <title>Win11 Cloud Desktop</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; user-select: none; }
@@ -28,14 +31,14 @@
 
     /* Draggable Windows */
     .window {
-      position: absolute; top: 80px; left: 140px; width: 540px; height: 380px;
+      position: absolute; top: 80px; left: 140px; width: 540px; max-width: 94vw; height: 380px; max-height: 80vh;
       background: rgba(28, 30, 36, 0.94); backdrop-filter: blur(20px);
       border: 1px solid rgba(255,255,255,0.18); border-radius: 10px;
       box-shadow: 0 18px 42px rgba(0,0,0,0.55); display: flex; flex-direction: column; overflow: hidden;
     }
     .titlebar {
       height: 36px; background: rgba(255,255,255,0.06); display: flex; align-items: center;
-      justify-content: space-between; padding: 0 12px; cursor: move; font-size: 13px;
+      justify-content: space-between; padding: 0 12px; cursor: move; font-size: 13px; touch-action: none;
     }
     .win-controls button {
       background: transparent; border: none; color: #fff; width: 28px; height: 28px;
@@ -64,7 +67,7 @@
     /* Start Menu */
     #start-menu {
       position: fixed; bottom: 58px; left: 50%; transform: translateX(-50%);
-      width: 380px; padding: 20px; border-radius: 12px;
+      width: 380px; max-width: 92vw; padding: 20px; border-radius: 12px;
       background: rgba(28, 30, 36, 0.95); backdrop-filter: blur(24px);
       border: 1px solid rgba(255,255,255,0.18); display: none;
       box-shadow: 0 12px 32px rgba(0,0,0,0.6); z-index: 9998;
@@ -78,8 +81,6 @@
     input[type="text"] { width: 72%; padding: 6px 8px; border-radius: 6px; border: 1px solid #444; background: #181a20; color: #fff; }
     .btn { padding: 6px 12px; border-radius: 6px; border: none; background: #2563eb; color: #fff; cursor: pointer; font-size: 13px; }
     .btn:hover { background: #1d4ed8; }
-    .btn-secondary { background: rgba(255,255,255,0.12); }
-    .btn-secondary:hover { background: rgba(255,255,255,0.2); }
 
     /* File Explorer */
     .fe-layout { display: flex; height: 100%; gap: 12px; }
@@ -226,8 +227,8 @@
       win.style.width = width + 'px';
       win.style.height = height + 'px';
       win.style.zIndex = ++zIndexCounter;
-      win.style.top = (50 + Math.random() * 70) + 'px';
-      win.style.left = (100 + Math.random() * 140) + 'px';
+      win.style.top = (30 + Math.random() * 50) + 'px';
+      win.style.left = (Math.min(window.innerWidth - 320, 20 + Math.random() * 80)) + 'px';
       win.innerHTML = `
         <div class="titlebar">
           <span>${title}</span>
@@ -238,25 +239,53 @@
         <div class="win-body">${htmlContent}</div>
       `;
       win.addEventListener('mousedown', () => win.style.zIndex = ++zIndexCounter);
+      win.addEventListener('touchstart', () => win.style.zIndex = ++zIndexCounter, { passive: true });
       makeDraggable(win, win.querySelector('.titlebar'));
       document.body.appendChild(win);
       return win;
     }
 
     function makeDraggable(el, handle) {
-      let posX = 0, posY = 0, startX = 0, startY = 0;
+      let startX = 0, startY = 0;
+
+      const onStart = (clientX, clientY) => {
+        startX = clientX;
+        startY = clientY;
+      };
+      const onMove = (clientX, clientY) => {
+        const dx = clientX - startX;
+        const dy = clientY - startY;
+        startX = clientX;
+        startY = clientY;
+        el.style.top = (el.offsetTop + dy) + 'px';
+        el.style.left = (el.offsetLeft + dx) + 'px';
+      };
+
       handle.onmousedown = (e) => {
         e.preventDefault();
-        startX = e.clientX; startY = e.clientY;
-        document.onmousemove = (ev) => {
-          posX = startX - ev.clientX; posY = startY - ev.clientY;
-          startX = ev.clientX; startY = ev.clientY;
-          el.style.top = (el.offsetTop - posY) + 'px';
-          el.style.left = (el.offsetLeft - posX) + 'px';
-        };
+        onStart(e.clientX, e.clientY);
+        document.onmousemove = (ev) => onMove(ev.clientX, ev.clientY);
         document.onmouseup = () => { document.onmousemove = null; document.onmouseup = null; };
       };
+
+      handle.addEventListener('touchstart', (e) => {
+        const t = e.touches[0];
+        onStart(t.clientX, t.clientY);
+      }, { passive: true });
+
+      handle.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        const t = e.touches[0];
+        onMove(t.clientX, t.clientY);
+      }, { passive: false });
     }
+
+    // Single-tap support for touch devices while keeping desktop double-click
+    document.addEventListener('click', (e) => {
+      if (!window.matchMedia('(pointer: coarse)').matches) return;
+      const icon = e.target.closest('#desktop .icon');
+      if (icon && icon.ondblclick) icon.dispatchEvent(new Event('dblclick'));
+    });
 
     function openNotepad() {
       createWindow('Notepad', '<textarea placeholder="Type notes here..."></textarea>', 460, 320);
@@ -350,3 +379,35 @@
       `, 300, 340);
 
       const display = win.querySelector('.calc-display');
+      let expr = '';
+
+      win.querySelectorAll('.calc-btn').forEach(btn => {
+        btn.onclick = () => {
+          const val = btn.textContent;
+          if (val === 'C') {
+            expr = '';
+            display.textContent = '0';
+          } else if (val === '=') {
+            try {
+              const result = Function('"use strict";return (' + expr + ')')();
+              expr = String(result);
+              display.textContent = expr;
+            } catch {
+              display.textContent = 'Error';
+              expr = '';
+            }
+          } else {
+            expr += val;
+            display.textContent = expr;
+          }
+        };
+      });
+    }
+
+    function openSettings() {
+      const win = createWindow('Settings — Personalization', `
+        <div class="settings-section">
+          <label>Built-in Wallpapers</label>
+          <div class="wp-grid">
+            <div class="wp-swatch" style="background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 45%,#3b82f6 100%)" data-bg="linear-gradient(135deg, #0f172a 0%, #1e3a8a 45%, #3b82f6 100%)">Win11 Bloom Blue</div>
+            <div class="wp-swatch" style="background:linear-gradient(135
