@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
@@ -35,11 +35,11 @@ function createWindow() {
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
-      contextIsolation: true
+      contextIsolation: true,
+      webviewTag: true
     }
   });
 
-  // Strip X-Frame-Options and CSP headers so embedded pages can load inside windows
   win.webContents.session.webRequest.onHeadersReceived(
     { urls: ['*://*/*'] },
     (details, callback) => {
@@ -53,6 +53,28 @@ function createWindow() {
       callback({ cancel: false, responseHeaders: headers });
     }
   );
+
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) {
+      win.loadURL(url);
+    }
+    return { action: 'deny' };
+  });
+
+  win.webContents.session.on('will-download', (_event, item) => {
+    const savePath = path.join(app.getPath('downloads'), item.getFilename());
+    item.setSavePath(savePath);
+
+    item.on('done', (_e, state) => {
+      if (!win.isDestroyed()) {
+        win.webContents.send('download:status', {
+          filename: item.getFilename(),
+          savePath,
+          state
+        });
+      }
+    });
+  });
 
   const saveBounds = () => {
     if (win.isDestroyed()) return;
@@ -76,8 +98,12 @@ ipcMain.handle('desktop-data:save', (_event, partialData) => {
   return merged;
 });
 
-app.whenReady().then(createWindow);
+ipcMain.handle('browser:open-external', (_event, url) => {
+  if (/^https?:\/\//i.test(url)) return shell.openExternal(url);
+  return false;
+});
 
+app.whenReady().then(createWindow);
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
