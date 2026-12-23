@@ -1,0 +1,21 @@
+{
+  "name": "win11-cloud-desktop",
+  "version": "1.0.0",
+  "description": "Windows 11 Cloud Gaming Desktop",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win --publish never"
+  },
+  "build": {
+    "appId": "com.win11cloud.desktop",
+    "productName": "Win11 Cloud Desktop",
+    "win": {
+      "target": "portable"
+    }
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.0"
+  }
+}
