@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Win11 Cloud Desktop</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; user-select: none; }
+    body {
+      height: 100vh; overflow: hidden;
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 45%, #3b82f6 100%);
+      background-size: cover; background-position: center; background-repeat: no-repeat;
+      color: #fff; transition: background 0.3s ease;
+    }
+
+    /* Desktop Icons */
+    #desktop {
+      display: grid; grid-template-columns: repeat(auto-fill, 88px); grid-auto-rows: 96px;
+      gap: 10px; padding: 16px; height: calc(100vh - 48px); align-content: start;
+    }
+    .icon {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 8px; border-radius: 6px; cursor: pointer; text-align: center; font-size: 12px;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.85);
+    }
+    .icon:hover { background: rgba(255,255,255,0.16); }
+    .icon .glyph { font-size: 32px; margin-bottom: 6px; }
+
+    /* Draggable Windows */
+    .window {
+      position: absolute; top: 80px; left: 140px; width: 540px; height: 380px;
+      background: rgba(28, 30, 36, 0.94); backdrop-filter: blur(20px);
+      border: 1px solid rgba(255,255,255,0.18); border-radius: 10px;
+      box-shadow: 0 18px 42px rgba(0,0,0,0.55); display: flex; flex-direction: column; overflow: hidden;
+    }
+    .titlebar {
+      height: 36px; background: rgba(255,255,255,0.06); display: flex; align-items: center;
+      justify-content: space-between; padding: 0 12px; cursor: move; font-size: 13px;
+    }
+    .win-controls button {
+      background: transparent; border: none; color: #fff; width: 28px; height: 28px;
+      border-radius: 4px; cursor: pointer; font-size: 14px;
+    }
+    .win-controls button:hover { background: rgba(255,255,255,0.15); }
+    .win-controls button.close:hover { background: #e81123; }
+    .win-body { flex: 1; padding: 14px; overflow: auto; user-select: text; }
+
+    /* Taskbar */
+    #taskbar {
+      position: fixed; bottom: 0; left: 0; right: 0; height: 48px;
+      background: rgba(20, 22, 28, 0.85); backdrop-filter: blur(20px);
+      border-top: 1px solid rgba(255,255,255,0.12);
+      display: flex; align-items: center; justify-content: center; padding: 0 16px; z-index: 9999;
+    }
+    .tb-btn {
+      width: 40px; height: 40px; margin: 0 4px; border-radius: 6px; border: none;
+      background: transparent; color: #fff; font-size: 20px; cursor: pointer;
+    }
+    .tb-btn:hover { background: rgba(255,255,255,0.12); }
+    #clock {
+      position: absolute; right: 16px; font-size: 12px; text-align: right; line-height: 1.3;
+    }
+
+    /* Start Menu */
+    #start-menu {
+      position: fixed; bottom: 58px; left: 50%; transform: translateX(-50%);
+      width: 380px; padding: 20px; border-radius: 12px;
+      background: rgba(28, 30, 36, 0.95); backdrop-filter: blur(24px);
+      border: 1px solid rgba(255,255,255,0.18); display: none;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.6); z-index: 9998;
+    }
+    #start-menu.open { display: block; }
+    #start-menu h4 { font-size: 13px; margin-bottom: 12px; opacity: 0.8; }
+    .start-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+
+    /* Form Controls & Shared */
+    textarea { width: 100%; height: 100%; background: #181a20; color: #fff; border: none; padding: 8px; border-radius: 6px; resize: none; }
+    input[type="text"] { width: 72%; padding: 6px 8px; border-radius: 6px; border: 1px solid #444; background: #181a20; color: #fff; }
+    .btn { padding: 6px 12px; border-radius: 6px; border: none; background: #2563eb; color: #fff; cursor: pointer; font-size: 13px; }
+    .btn:hover { background: #1d4ed8; }
+    .btn-secondary { background: rgba(255,255,255,0.12); }
+    .btn-secondary:hover { background: rgba(255,255,255,0.2); }
+
+    /* File Explorer */
+    .fe-layout { display: flex; height: 100%; gap: 12px; }
+    .fe-sidebar { width: 135px; border-right: 1px solid rgba(255,255,255,0.12); padding-right: 8px; display: flex; flex-direction: column; gap: 4px; }
+    .fe-nav { padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+    .fe-nav:hover, .fe-nav.active { background: rgba(255,255,255,0.14); }
+    .fe-content { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, 92px); grid-auto-rows: 86px; gap: 8px; align-content: start; }
+
+    /* Calculator */
+    .calc-display {
+      width: 100%; height: 52px; background: #181a20; color: #fff; border-radius: 6px;
+      font-size: 24px; text-align: right; padding: 10px 12px; margin-bottom: 10px;
+      border: 1px solid rgba(255,255,255,0.1); overflow: hidden;
+    }
+    .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .calc-btn {
+      padding: 14px 0; border-radius: 6px; border: none; background: rgba(255,255,255,0.1);
+      color: #fff; font-size: 16px; cursor: pointer;
+    }
+    .calc-btn:hover { background: rgba(255,255,255,0.2); }
+    .calc-btn.op { background: #2563eb; }
+    .calc-btn.op:hover { background: #1d4ed8; }
+
+    /* Settings */
+    .wp-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 10px 0 16px; }
+    .wp-swatch {
+      height: 70px; border-radius: 8px; cursor: pointer; border: 2px solid rgba(255,255,255,0.2);
+      display: flex; align-items: flex-end; padding: 6px 8px; font-size: 12px; text-shadow: 0 1px 4px #000;
+    }
+    .wp-swatch:hover { border-color: #60a5fa; }
+    .settings-section { margin-bottom: 16px; }
+    .settings-section label { display: block; font-size: 12px; opacity: 0.85; margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+
+  <div id="desktop">
+    <div class="icon" ondblclick="openExternal('https://play.geforcenow.com', 'GeForce NOW')">
+      <div class="glyph">🎮</div><div>GeForce NOW</div>
+    </div>
+    <div class="icon" ondblclick="openExternal('https://www.xbox.com/play', 'Xbox Cloud')">
+      <div class="glyph">🟢</div><div>Xbox Cloud</div>
+    </div>
+    <div class="icon" ondblclick="openFileExplorer()">
+      <div class="glyph">📁</div><div>File Explorer</div>
+    </div>
+    <div class="icon" ondblclick="openVideoPlayer()">
+      <div class="glyph">🎬</div><div>Movie Player</div>
+    </div>
+    <div class="icon" ondblclick="openYouTube()">
+      <div class="glyph">▶️</div><div>YouTube</div>
+    </div>
+    <div class="icon" ondblclick="openCalculator()">
+      <div class="glyph">🧮</div><div>Calculator</div>
+    </div>
+    <div class="icon" ondblclick="openNotepad()">
+      <div class="glyph">📝</div><div>Notepad</div>
+    </div>
+    <div class="icon" ondblclick="openSettings()">
+      <div class="glyph">⚙️</div><div>Settings</div>
+    </div>
+  </div>
+
+  <div id="start-menu">
+    <h4>Pinned Apps</h4>
+    <div class="start-grid">
+      <div class="icon" onclick="openExternal('https://play.geforcenow.com', 'GeForce NOW'); toggleStart()">
+        <div class="glyph">🎮</div><div>GeForce NOW</div>
+      </div>
+      <div class="icon" onclick="openExternal('https://www.xbox.com/play', 'Xbox Cloud'); toggleStart()">
+        <div class="glyph">🟢</div><div>Xbox Cloud</div>
+      </div>
+      <div class="icon" onclick="openExternal('https://luna.amazon.com', 'Amazon Luna'); toggleStart()">
+        <div class="glyph">🟣</div><div>Luna</div>
+      </div>
+      <div class="icon" onclick="openFileExplorer(); toggleStart()">
+        <div class="glyph">📁</div><div>Files</div>
+      </div>
+      <div class="icon" onclick="openVideoPlayer(); toggleStart()">
+        <div class="glyph">🎬</div><div>Movies</div>
+      </div>
+      <div class="icon" onclick="openYouTube(); toggleStart()">
+        <div class="glyph">▶️</div><div>YouTube</div>
+      </div>
+      <div class="icon" onclick="openCalculator(); toggleStart()">
+        <div class="glyph">🧮</div><div>Calculator</div>
+      </div>
+      <div class="icon" onclick="openSettings(); toggleStart()">
+        <div class="glyph">⚙️</div><div>Settings</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="taskbar">
+    <button class="tb-btn" title="Start" onclick="toggleStart()">🪟</button>
+    <button class="tb-btn" title="File Explorer" onclick="openFileExplorer()">📁</button>
+    <button class="tb-btn" title="GeForce NOW" onclick="openExternal('https://play.geforcenow.com', 'GeForce NOW')">🎮</button>
+    <button class="tb-btn" title="Xbox Cloud" onclick="openExternal('https://www.xbox.com/play', 'Xbox Cloud')">🟢</button>
+    <button class="tb-btn" title="Movie Player" onclick="openVideoPlayer()">🎬</button>
+    <button class="tb-btn" title="Calculator" onclick="openCalculator()">🧮</button>
+    <button class="tb-btn" title="Settings" onclick="openSettings()">⚙️</button>
+    <div id="clock"></div>
+  </div>
+
+  <script>
+    let zIndexCounter = 10;
+
+    // Restore saved wallpaper
+    const savedWallpaper = localStorage.getItem('win11_wallpaper');
+    if (savedWallpaper) {
+      document.body.style.background = savedWallpaper;
+      document.body.style.backgroundSize = 'cover';
+      document.body.style.backgroundPosition = 'center';
+    }
+
+    function applyWallpaper(bgValue) {
+      document.body.style.background = bgValue;
+      document.body.style.backgroundSize = 'cover';
+      document.body.style.backgroundPosition = 'center';
+      document.body.style.backgroundRepeat = 'no-repeat';
+      localStorage.setItem('win11_wallpaper', bgValue);
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('clock').innerHTML =
+        now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '<br>' +
+        now.toLocaleDateString();
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    function toggleStart() {
+      document.getElementById('start-menu').classList.toggle('open');
+    }
+
+    function openExternal(url, title) {
+      window.open(url, title, 'width=1280,height=720,menubar=no,toolbar=no,location=no,status=no');
+    }
+
+    function createWindow(title, htmlContent, width = 540, height = 380) {
+      const win = document.createElement('div');
+      win.className = 'window';
+      win.style.width = width + 'px';
+      win.style.height = height + 'px';
+      win.style.zIndex = ++zIndexCounter;
+      win.style.top = (50 + Math.random() * 70) + 'px';
+      win.style.left = (100 + Math.random() * 140) + 'px';
+      win.innerHTML = `
+        <div class="titlebar">
+          <span>${title}</span>
+          <div class="win-controls">
+            <button class="close" onclick="this.closest('.window').remove()">✕</button>
+          </div>
+        </div>
+        <div class="win-body">${htmlContent}</div>
+      `;
+      win.addEventListener('mousedown', () => win.style.zIndex = ++zIndexCounter);
+      makeDraggable(win, win.querySelector('.titlebar'));
+      document.body.appendChild(win);
+      return win;
+    }
+
+    function makeDraggable(el, handle) {
+      let posX = 0, posY = 0, startX = 0, startY = 0;
+      handle.onmousedown = (e) => {
+        e.preventDefault();
+        startX = e.clientX; startY = e.clientY;
+        document.onmousemove = (ev) => {
+          posX = startX - ev.clientX; posY = startY - ev.clientY;
+          startX = ev.clientX; startY = ev.clientY;
+          el.style.top = (el.offsetTop - posY) + 'px';
+          el.style.left = (el.offsetLeft - posX) + 'px';
+        };
+        document.onmouseup = () => { document.onmousemove = null; document.onmouseup = null; };
+      };
+    }
+
+    function openNotepad() {
+      createWindow('Notepad', '<textarea placeholder="Type notes here..."></textarea>', 460, 320);
+    }
+
+    function openVideoPlayer() {
+      createWindow('Movie / Video Player', `
+        <p style="font-size:12px;margin-bottom:8px;">Pick a local video file (.mp4, .webm) to watch:</p>
+        <input type="file" accept="video/*" onchange="const v=this.nextElementSibling; v.src=URL.createObjectURL(this.files[0]); v.play();" />
+        <video controls style="width:100%;margin-top:10px;border-radius:6px;background:#000;max-height:260px;"></video>
+      `, 560, 400);
+    }
+
+    function openYouTube() {
+      createWindow('YouTube Player', `
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+          <input type="text" placeholder="Paste YouTube video ID (e.g. dQw4w9WgXcQ)" />
+          <button class="btn" onclick="const id=this.previousElementSibling.value.trim(); this.parentElement.nextElementSibling.src='https://www.youtube.com/embed/'+id;">Play</button>
+        </div>
+        <iframe style="width:100%;height:calc(100% - 40px);border:none;border-radius:6px;" allowfullscreen></iframe>
+      `, 560, 380);
+    }
+
+    function openFileExplorer() {
+      const folders = {
+        'Desktop': [
+          { name: 'GeForce NOW', icon: '🎮', action: () => openExternal('https://play.geforcenow.com', 'GeForce NOW') },
+          { name: 'Xbox Cloud', icon: '🟢', action: () => openExternal('https://www.xbox.com/play', 'Xbox Cloud') },
+          { name: 'Calculator', icon: '🧮', action: openCalculator },
+          { name: 'Settings', icon: '⚙️', action: openSettings }
+        ],
+        'Documents': [
+          { name: 'Notes.txt', icon: '📝', action: openNotepad }
+        ],
+        'Videos': [
+          { name: 'Open Player', icon: '🎬', action: openVideoPlayer },
+          { name: 'YouTube', icon: '▶️', action: openYouTube }
+        ],
+        'Cloud Games': [
+          { name: 'GeForce NOW', icon: '🎮', action: () => openExternal('https://play.geforcenow.com', 'GeForce NOW') },
+          { name: 'Xbox Cloud', icon: '🟢', action: () => openExternal('https://www.xbox.com/play', 'Xbox Cloud') },
+          { name: 'Amazon Luna', icon: '🟣', action: () => openExternal('https://luna.amazon.com', 'Amazon Luna') }
+        ]
+      };
+
+      const win = createWindow('File Explorer', `
+        <div class="fe-layout">
+          <div class="fe-sidebar"></div>
+          <div class="fe-content"></div>
+        </div>
+      `, 560, 360);
+
+      const sidebar = win.querySelector('.fe-sidebar');
+      const content = win.querySelector('.fe-content');
+
+      function renderFolder(name) {
+        content.innerHTML = '';
+        folders[name].forEach(item => {
+          const el = document.createElement('div');
+          el.className = 'icon';
+          el.innerHTML = `<div class="glyph">${item.icon}</div><div>${item.name}</div>`;
+          el.ondblclick = item.action;
+          content.appendChild(el);
+        });
+        sidebar.querySelectorAll('.fe-nav').forEach(n => {
+          n.classList.toggle('active', n.dataset.folder === name);
+        });
+      }
+
+      Object.keys(folders).forEach(name => {
+        const nav = document.createElement('div');
+        nav.className = 'fe-nav';
+        nav.dataset.folder = name;
+        nav.textContent = '📁 ' + name;
+        nav.onclick = () => renderFolder(name);
+        sidebar.appendChild(nav);
+      });
+
+      renderFolder('Desktop');
+    }
+
+    function openCalculator() {
+      const win = createWindow('Calculator', `
+        <div class="calc-display">0</div>
+        <div class="calc-grid">
+          <button class="calc-btn">7</button><button class="calc-btn">8</button><button class="calc-btn">9</button><button class="calc-btn op">/</button>
+          <button class="calc-btn">4</button><button class="calc-btn">5</button><button class="calc-btn">6</button><button class="calc-btn op">*</button>
+          <button class="calc-btn">1</button><button class="calc-btn">2</button><button class="calc-btn">3</button><button class="calc-btn op">-</button>
+          <button class="calc-btn">C</button><button class="calc-btn">0</button><button class="calc-btn op">=</button><button class="calc-btn op">+</button>
+        </div>
+      `, 300, 340);
+
+      const display = win.querySelector('.calc-display');
